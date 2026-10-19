@@ -595,14 +595,21 @@ const bloodStockUpdateSchema = Joi.object({
 });
 
 const createOrderSchema = Joi.object({
-  bookingId: Joi.string().optional(),
+  bookingId: Joi.string().required(),
+  vendorType: Joi.string().valid('doctor', 'nurse', 'ambulance', 'pathology', 'physiotherapy', 'storeCommerce').optional(),
 });
 
 const verifyPaymentSchema = Joi.object({
-  razorpay_order_id: Joi.string().optional(),
-  razorpay_payment_id: Joi.string().optional(),
-  razorpay_signature: Joi.string().optional(),
-  bookingId: Joi.string().optional(),
+  razorpay_order_id: Joi.string().required(),
+  razorpay_payment_id: Joi.string().required(),
+  razorpay_signature: Joi.string().required(),
+  bookingId: Joi.string().required(),
+  vendorType: Joi.string().valid('doctor', 'nurse', 'ambulance', 'pathology', 'physiotherapy', 'storeCommerce').optional(),
+});
+
+const refundSchema = Joi.object({
+  amount: Joi.number().min(1).optional(),
+  reason: Joi.string().required(),
 });
 
 const bankDetailsSchema = Joi.object({
@@ -637,4 +644,5 @@ export {
   verifyPaymentSchema,
   bankDetailsSchema,
   releasePayoutSchema,
+  refundSchema,
 };
