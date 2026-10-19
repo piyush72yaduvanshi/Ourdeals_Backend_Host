@@ -8,11 +8,14 @@ import { Pathology } from '../models/Pathology.model.js';
 import { Physiotherapist } from '../models/Physiotherapist.model.js';
 import { Doctor } from '../models/Doctor.model.js';
 import { Nurse } from '../models/Nurse.model.js';
+import { Payment } from '../models/Payment.model.js';
 import { UserStatus } from '../types/index.js';
 import { s3Service } from '../services/s3.service.js';
+import { razorpayService } from '../services/razorpay.service.js';
 import {
   successResponse,
   errorResponse,
+  paginatedResponse,
 } from '../utils/response.util.js';
 
 
@@ -968,6 +971,244 @@ const getUserDocuments = async (req, res) => {
   }
 };
 
+// ==================== PAYMENT ANALYTICS ====================
+
+const getPayments = async (req, res) => {
+  try {
+    const {
+      page = 1,
+      limit = 20,
+      status,
+      vendorType,
+      startDate,
+      endDate,
+    } = req.query;
+
+    // Build query from filters
+    const query = {};
+    if (status) query.status = status;
+    if (vendorType) query.vendorType = vendorType;
+    
+    // Date range filter on createdAt
+    if (startDate || endDate) {
+      query.createdAt = {};
+      if (startDate) query.createdAt.$gte = new Date(startDate);
+      if (endDate) query.createdAt.$lte = new Date(endDate);
+    }
+
+    // Validate and cap limit
+    const validLimit = Math.min(Number(limit), 100);
+    const skip = (Number(page) - 1) * validLimit;
+
+    const [payments, total] = await Promise.all([
+      Payment.find(query)
+        .populate('user', 'firstName lastName email phone')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(validLimit)
+        .lean(),
+      Payment.countDocuments(query),
+    ]);
+
+    return res.json(
+      paginatedResponse(
+        'Payments fetched successfully',
+        payments,
+        Number(page),
+        validLimit,
+        total
+      )
+    );
+  } catch (error) {
+    return res.status(500).json(
+      errorResponse(error.message || 'Failed to fetch payments')
+    );
+  }
+};
+
+const getPaymentStats = async (req, res) => {
+  try {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfWeek = new Date(now);
+    startOfWeek.setDate(now.getDate() - now.getDay() + (now.getDay() === 0 ? -6 : 1)); // Monday
+    startOfWeek.setHours(0, 0, 0, 0);
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const [
+      todayRevenue,
+      weekRevenue,
+      monthRevenue,
+      totalRevenue,
+      byVendorType,
+      recentPayments,
+    ] = await Promise.all([
+      // Today's revenue
+      Payment.aggregate([
+        {
+          $match: {
+            status: 'captured',
+            createdAt: { $gte: startOfToday },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: '$amount' },
+          },
+        },
+      ]),
+      // This week's revenue
+      Payment.aggregate([
+        {
+          $match: {
+            status: 'captured',
+            createdAt: { $gte: startOfWeek },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: '$amount' },
+          },
+        },
+      ]),
+      // This month's revenue
+      Payment.aggregate([
+        {
+          $match: {
+            status: 'captured',
+            createdAt: { $gte: startOfMonth },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: '$amount' },
+          },
+        },
+      ]),
+      // Total revenue (all time)
+      Payment.aggregate([
+        {
+          $match: {
+            status: 'captured',
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: '$amount' },
+          },
+        },
+      ]),
+      // By vendor type
+      Payment.aggregate([
+        {
+          $match: {
+            status: 'captured',
+          },
+        },
+        {
+          $group: {
+            _id: '$vendorType',
+            count: { $sum: 1 },
+            totalAmount: { $sum: '$amount' },
+          },
+        },
+        {
+          $sort: { totalAmount: -1 },
+        },
+      ]),
+      // Recent 5 captured payments
+      Payment.find({ status: 'captured' })
+        .select('amount vendorType createdAt razorpayPaymentId')
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+    ]);
+
+    const stats = {
+      today: todayRevenue[0]?.total || 0,
+      thisWeek: weekRevenue[0]?.total || 0,
+      thisMonth: monthRevenue[0]?.total || 0,
+      total: totalRevenue[0]?.total || 0,
+      byVendorType: byVendorType.map((item) => ({
+        vendorType: item._id,
+        count: item.count,
+        totalAmount: item.totalAmount,
+      })),
+      recentPayments: recentPayments.map((payment) => ({
+        amount: payment.amount,
+        vendorType: payment.vendorType,
+        createdAt: payment.createdAt,
+        paymentId: payment.razorpayPaymentId,
+      })),
+    };
+
+    return res.json(
+      successResponse('Payment statistics fetched successfully', stats)
+    );
+  } catch (error) {
+    return res.status(500).json(
+      errorResponse(error.message || 'Failed to fetch payment stats')
+    );
+  }
+};
+
+const adminRefundPayment = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { amount, reason } = req.body;
+
+    // Find payment by ID
+    const payment = await Payment.findById(id);
+
+    if (!payment) {
+      return res.status(404).json(errorResponse('Payment not found'));
+    }
+
+    // Validate payment status
+    if (payment.status !== 'captured') {
+      return res.status(400).json(
+        errorResponse('Only captured payments can be refunded')
+      );
+    }
+
+    // Validate razorpayPaymentId exists
+    if (!payment.razorpayPaymentId) {
+      return res.status(400).json(
+        errorResponse('Payment does not have a Razorpay payment ID')
+      );
+    }
+
+    // Initiate refund through Razorpay
+    const refund = await razorpayService.refundPayment(
+      payment.razorpayPaymentId,
+      amount || payment.amount,
+      { reason: reason || 'Admin initiated refund' }
+    );
+
+    // Update payment record
+    payment.status = 'refunded';
+    payment.refundId = refund.id;
+    payment.refundAmount = refund.amount;
+    payment.refundStatus = refund.status;
+    await payment.save();
+
+    return res.json(
+      successResponse('Payment refunded successfully', {
+        payment,
+        refund,
+      })
+    );
+  } catch (error) {
+    return res.status(500).json(
+      errorResponse(error.message || 'Failed to refund payment')
+    );
+  }
+};
+
 export {
   getDashboard,
   getPendingApprovals,
@@ -992,4 +1233,7 @@ export {
   getAllBookings,
   getBookingAnalytics,
   getUserDocuments,
+  getPayments,
+  getPaymentStats,
+  adminRefundPayment,
 };

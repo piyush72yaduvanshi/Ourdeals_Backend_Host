@@ -23,6 +23,9 @@ import {
   getAllBookings,
   getBookingAnalytics,
   getUserDocuments,
+  getPayments,
+  getPaymentStats,
+  adminRefundPayment,
 } from "../controller/admin.controller.js";
 
 import { authenticate } from "../middleware/auth.middleware.js";
@@ -143,5 +146,10 @@ router.get("/pathology", getAllPathologyLabs);
 
 // ==================== ANALYTICS & REPORTS ====================
 router.get("/stats/services", getServiceStats);
+
+// ==================== PAYMENT MANAGEMENT ====================
+router.get("/payments", getPayments);
+router.get("/payments/stats", getPaymentStats);
+router.post("/payments/:id/refund", validateParams(idParamSchema), adminRefundPayment);
 
 export default router;
