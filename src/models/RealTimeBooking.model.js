@@ -305,8 +305,14 @@ const RealTimeBookingSchema = new mongoose.Schema(
 
     paymentStatus: {
       type: String,
-      enum: ["pending", "paid", "refunded"],
+      enum: ["pending", "pending_payment", "paid", "refunded"],
       default: "pending",
+    },
+
+    paymentMethod: {
+      type: String,
+      enum: ["cash", "online"],
+      default: "cash",
     },
 
     cancellationReason: {

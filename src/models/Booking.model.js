@@ -21,7 +21,7 @@ const STATUS = [
   "cancelled",
 ];
 
-const PAYMENT_STATUS = ["pending", "paid", "released", "refunded"];
+const PAYMENT_STATUS = ["pending", "pending_payment", "paid", "released", "refunded"];
 
 const BookingSchema = new mongoose.Schema(
   {

@@ -55,6 +55,18 @@ export const createBookingWithDocuments = async (req, res) => {
       isEmergency: req.body.isEmergency === 'true',
     };
 
+    // Extract and validate paymentMethod (default to 'cash' for backward compatibility)
+    const paymentMethod = req.body.paymentMethod || 'cash';
+    if (paymentMethod && !['cash', 'online'].includes(paymentMethod)) {
+      return res.status(400).json(errorResponse('Invalid paymentMethod. Must be "cash" or "online"'));
+    }
+    bookingData.paymentMethod = paymentMethod;
+
+    // If paymentMethod is 'online', set paymentStatus to 'pending_payment'
+    if (paymentMethod === 'online') {
+      bookingData.paymentStatus = 'pending_payment';
+    }
+
     // Handle location data
     if (req.body.location) {
       try {
@@ -184,15 +196,28 @@ export const createBookingWithDocuments = async (req, res) => {
         },
       });
 
+      // Prepare response with payment instructions if needed
+      const responseData = {
+        booking,
+        uploadedDocuments: {
+          medicalReports: uploadedDocuments.medicalReports.length,
+          previousPrescriptions: uploadedDocuments.previousPrescriptions.length,
+          otherDocuments: uploadedDocuments.otherDocuments.length,
+        },
+      };
+
+      // Add payment instructions if online payment is required
+      if (paymentMethod === 'online') {
+        responseData.paymentRequired = true;
+        responseData.paymentInstructions = {
+          message: 'Call POST /api/v1/payments/create-order with bookingId to initiate payment',
+          bookingId: booking._id,
+          vendorType: 'doctor',
+        };
+      }
+
       res.status(201).json(
-        successResponse('Booking created successfully with documents', {
-          booking,
-          uploadedDocuments: {
-            medicalReports: uploadedDocuments.medicalReports.length,
-            previousPrescriptions: uploadedDocuments.previousPrescriptions.length,
-            otherDocuments: uploadedDocuments.otherDocuments.length,
-          },
-        })
+        successResponse('Booking created successfully with documents', responseData)
       );
     } catch (uploadOrBookingError) {
       // FIXED: Rollback - delete all uploaded files if booking creation fails
@@ -539,16 +564,39 @@ export const createRegularBooking = async (req, res) => {
       console.log('Converted unitsRequired to number:', bookingData.unitsRequired);
     }
     
+    // Extract and validate paymentMethod (default to 'cash' for backward compatibility)
+    const paymentMethod = bookingData.paymentMethod || 'cash';
+    if (paymentMethod && !['cash', 'online'].includes(paymentMethod)) {
+      return res.status(400).json(errorResponse('Invalid paymentMethod. Must be "cash" or "online"'));
+    }
+    bookingData.paymentMethod = paymentMethod;
+
+    // If paymentMethod is 'online', set paymentStatus to 'pending_payment'
+    if (paymentMethod === 'online') {
+      bookingData.paymentStatus = 'pending_payment';
+    }
+    
     console.log('Before service call - bloodGroup:', bookingData.bloodGroup);
     console.log('Before service call - unitsRequired:', bookingData.unitsRequired);
 
     const { bookingService } = await import('../services/booking.service.js');
     const booking = await bookingService.createBooking(bookingData);
 
+    // Prepare response with payment instructions if needed
+    const responseData = { booking };
+
+    // Add payment instructions if online payment is required
+    if (paymentMethod === 'online') {
+      responseData.paymentRequired = true;
+      responseData.paymentInstructions = {
+        message: 'Call POST /api/v1/payments/create-order with bookingId to initiate payment',
+        bookingId: booking._id,
+        vendorType: 'doctor',
+      };
+    }
+
     res.status(201).json(
-      successResponse('Booking created successfully', {
-        booking,
-      })
+      successResponse('Booking created successfully', responseData)
     );
   } catch (error) {
     logger.error('Create regular booking failed', {

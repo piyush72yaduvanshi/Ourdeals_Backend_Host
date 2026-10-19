@@ -136,6 +136,7 @@ export const createBookingRequest = async (req, res) => {
       scheduledDate,
       scheduledTimeSlot,
       notes,
+      paymentMethod,
     } = req.body;
 
     if (!patientName || !patientPhone || !service || !scheduledDate || !scheduledTimeSlot) {
@@ -146,6 +147,11 @@ export const createBookingRequest = async (req, res) => {
 
     if (!location || !location.address) {
       return res.status(400).json(errorResponse("Location address is required"));
+    }
+
+    // Validate paymentMethod if provided
+    if (paymentMethod && !['cash', 'online'].includes(paymentMethod)) {
+      return res.status(400).json(errorResponse('Invalid paymentMethod. Must be "cash" or "online"'));
     }
 
     // Default coordinates if not sent
@@ -170,29 +176,32 @@ export const createBookingRequest = async (req, res) => {
       scheduledDate: new Date(scheduledDate),
       scheduledTimeSlot,
       notes: notes || "",
+      paymentMethod: paymentMethod || 'cash',
     };
 
     const booking = await physiotherapyService.createRequest(patientId, bookingData);
 
+    const responseData = {
+      bookingId: booking._id,
+      _id: booking._id,
+      status: booking.status,
+      service: booking.service,
+      serviceCategory: booking.serviceCategory,
+      patientName: booking.patientName,
+      patientPhone: booking.patientPhone,
+      patientAge: booking.patientAge,
+      patientGender: booking.patientGender,
+      location: booking.location,
+      scheduledDate: booking.scheduledDate,
+      scheduledTimeSlot: booking.scheduledTimeSlot,
+      notes: booking.notes,
+      createdAt: booking.createdAt,
+      notifiedProvidersCount: booking.notifiedPhysiotherapists?.length || 0,
+      paymentPolicy: "No in-app payment required. Pay on visit.",
+    };
+
     res.status(201).json(
-      successResponse("Physiotherapy request created and broadcasted to nearby physiotherapists", {
-        bookingId: booking._id,
-        _id: booking._id,
-        status: booking.status,
-        service: booking.service,
-        serviceCategory: booking.serviceCategory,
-        patientName: booking.patientName,
-        patientPhone: booking.patientPhone,
-        patientAge: booking.patientAge,
-        patientGender: booking.patientGender,
-        location: booking.location,
-        scheduledDate: booking.scheduledDate,
-        scheduledTimeSlot: booking.scheduledTimeSlot,
-        notes: booking.notes,
-        createdAt: booking.createdAt,
-        notifiedProvidersCount: booking.notifiedPhysiotherapists?.length || 0,
-        paymentPolicy: "No in-app payment required. Pay on visit.",
-      })
+      successResponse("Physiotherapy request created and broadcasted to nearby physiotherapists", responseData)
     );
   } catch (error) {
     res.status(500).json(errorResponse(error.message));

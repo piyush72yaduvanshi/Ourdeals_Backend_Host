@@ -188,9 +188,15 @@ const PhysiotherapyBookingSchema = new mongoose.Schema(
       default: "pay_on_visit",
     },
 
+    paymentMethod: {
+      type: String,
+      enum: ["cash", "online"],
+      default: "cash",
+    },
+
     paymentStatus: {
       type: String,
-      enum: ["pending", "paid"],
+      enum: ["pending", "pending_payment", "paid"],
       default: "pending",
     },
 

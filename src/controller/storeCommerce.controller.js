@@ -286,6 +286,14 @@ export const createOrderController = (moduleType) => async (req, res) => {
       );
     }
 
+    // Validate paymentMethod
+    const validPaymentMethods = ["cash_on_delivery", "online", "pay_on_delivery"];
+    if (!validPaymentMethods.includes(paymentMethod)) {
+      return res.status(400).json(
+        errorResponse(`Invalid paymentMethod. Must be one of: ${validPaymentMethods.join(", ")}`)
+      );
+    }
+
     const cart = await Cart.findOne({ user: userId, moduleType });
     if (!cart || cart.items.length === 0) {
       return res.status(400).json(errorResponse("Your cart is empty"));
@@ -330,6 +338,14 @@ export const createOrderController = (moduleType) => async (req, res) => {
     const randomDigits = Math.floor(100000 + Math.random() * 900000);
     const orderNumber = `ORD-${prefix}-${Date.now().toString().slice(-4)}${randomDigits.toString().slice(-3)}`;
 
+    // Determine paymentStatus based on paymentMethod
+    let paymentStatus = "pending";
+    if (paymentMethod === "online") {
+      paymentStatus = "pending_payment";
+    } else if (paymentMethod === "cash_on_delivery" || paymentMethod === "pay_on_delivery") {
+      paymentStatus = "pending";
+    }
+
     const order = new StoreOrder({
       orderNumber,
       user: userId,
@@ -348,7 +364,7 @@ export const createOrderController = (moduleType) => async (req, res) => {
       deliveryFee: cart.deliveryFee,
       totalAmount: cart.totalAmount,
       paymentMethod,
-      paymentStatus: paymentMethod === "cash_on_delivery" ? "pending" : "paid",
+      paymentStatus,
       orderStatus: "placed",
       statusHistory: [
         {
@@ -367,15 +383,27 @@ export const createOrderController = (moduleType) => async (req, res) => {
     cart.items = [];
     await cart.save();
 
-    res.status(201).json(
-      successResponse("Order placed successfully", {
+    const responseData = {
+      orderId: order._id,
+      orderNumber: order.orderNumber,
+      totalAmount: order.totalAmount,
+      orderStatus: order.orderStatus,
+      estimatedDeliveryDate: order.estimatedDeliveryDate,
+      itemsCount: order.items.length,
+    };
+
+    // Add payment instructions if online payment is required
+    if (paymentMethod === "online") {
+      responseData.paymentRequired = true;
+      responseData.paymentInstructions = {
+        message: 'Call POST /api/v1/payments/create-order with orderId to initiate payment',
         orderId: order._id,
-        orderNumber: order.orderNumber,
-        totalAmount: order.totalAmount,
-        orderStatus: order.orderStatus,
-        estimatedDeliveryDate: order.estimatedDeliveryDate,
-        itemsCount: order.items.length,
-      })
+        vendorType: 'storeCommerce',
+      };
+    }
+
+    res.status(201).json(
+      successResponse("Order placed successfully", responseData)
     );
   } catch (error) {
     res.status(500).json(errorResponse(error.message));
