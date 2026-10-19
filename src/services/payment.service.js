@@ -1,10 +1,9 @@
-// RAZORPAY INTEGRATION - COMMENTED OUT FOR NOW
-// Will be implemented later
-// import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { Booking } from '../models/Booking.model.js';
 import { User } from '../models/User.model.js';
+import { Payment } from '../models/Payment.model.js';
+import { razorpayService } from './razorpay.service.js';
 import { zoomService } from './zoom.service.js';
 import { notificationService } from './notification.service.js';
 import { logger } from '../utils/logger.util.js';
@@ -12,12 +11,6 @@ import { sanitizeForLog } from '../utils/sanitize.util.js';
 
 class PaymentService {
   constructor() {
-    // RAZORPAY - COMMENTED OUT
-    // this.razorpay = new Razorpay({
-    //   key_id: process.env.RAZORPAY_KEY_ID,
-    //   key_secret: process.env.RAZORPAY_KEY_SECRET,
-    // });
-
     // FIXED: Service-specific commission rates
     this.commissionRates = {
       doctor: 0.15,      // 15%
@@ -43,8 +36,9 @@ class PaymentService {
   }
 
   /**
-   * Create Order - PAYMENT DISABLED
-   * Directly confirms booking without payment gateway
+   * Create Razorpay Order for booking payment
+   * @param {string} bookingId - Booking ID
+   * @returns {Promise<Object>} - { orderId, amount, currency, key }
    */
   async createOrder(bookingId) {
     try {
@@ -59,6 +53,11 @@ class PaymentService {
         throw new Error('Booking already paid');
       }
 
+      // Validate price
+      if (!booking.price || booking.price <= 0) {
+        throw new Error('Invalid booking price - cannot create payment order');
+      }
+
       // Calculate commission based on service type
       const commission = this.calculateCommission(booking.price, booking.serviceType);
       const vendorAmount = booking.price - commission;
@@ -68,66 +67,56 @@ class PaymentService {
         throw new Error(`Invalid commission calculation - vendor amount cannot be negative (price: ${booking.price}, commission: ${commission})`);
       }
 
-      // PAYMENT DISABLED - Directly confirm booking
-      booking.paymentStatus = 'paid';
-      booking.status = 'confirmed';
-      booking.paymentMethod = 'cash';
+      // Create Razorpay order
+      const razorpayOrder = await razorpayService.createOrder({
+        amount: booking.price, // Amount in rupees (razorpayService handles paise conversion)
+        currency: 'INR',
+        receipt: bookingId.toString(),
+        notes: {
+          bookingId: bookingId.toString(),
+          serviceType: booking.serviceType,
+          patientId: booking.patient._id.toString(),
+        },
+      });
 
-      // Update booking with payment details
+      // Create Payment record
+      const payment = await Payment.create({
+        razorpayOrderId: razorpayOrder.id,
+        vendorType: booking.serviceType,
+        vendorId: bookingId,
+        bookingId: bookingId,
+        amount: booking.price,
+        currency: 'INR',
+        status: 'created',
+        user: booking.patient._id,
+        metadata: {
+          serviceType: booking.serviceType,
+          providerId: booking.provider?._id,
+        },
+      });
+
+      // Update booking with Razorpay order ID
+      booking.razorpayOrderId = razorpayOrder.id;
+      booking.paymentStatus = 'pending';
       booking.amount = booking.price;
       booking.commission = commission;
       booking.vendorAmount = vendorAmount;
-
-      // Create Zoom meeting for video call bookings during auto-confirmation
-      const isVideoCall = booking.consultationType && ['video-call', 'VIDEO_CALL'].includes(String(booking.consultationType));
-      if (booking.serviceType === 'doctor' && isVideoCall && !booking.zoomMeetingId && !booking.meetingId) {
-        try {
-          const doctorName = booking.provider ? `${booking.provider.firstName || ''} ${booking.provider.lastName || ''}`.trim() : 'Doctor';
-          const meeting = await zoomService.createMeeting({
-            topic: `Consultation with Dr. ${doctorName}`,
-            startTime: booking.scheduledTime,
-            duration: booking.duration || 30,
-            agenda: booking.notes || 'Medical consultation',
-          });
-
-          booking.meetingLink = meeting.join_url || meeting.meetingLink;
-          booking.meetingId = String(meeting.id || meeting.meetingId);
-          booking.meetingPassword = meeting.password || meeting.meetingPassword || '';
-          booking.hostLink = meeting.start_url || meeting.hostLink;
-
-          booking.zoomMeetingId = booking.meetingId;
-          booking.zoomMeetingPassword = booking.meetingPassword;
-          booking.zoomJoinUrl = booking.meetingLink;
-          booking.zoomHostStartUrl = booking.hostLink;
-
-          logger.info('Zoom meeting created during createOrder auto-confirm', sanitizeForLog({
-            bookingId,
-            meetingId: booking.meetingId,
-          }));
-        } catch (zoomErr) {
-          logger.error('Failed to create Zoom meeting in createOrder', sanitizeForLog({
-            bookingId,
-            error: zoomErr.message,
-          }));
-        }
-      }
-
       await booking.save();
 
-      logger.info('Booking auto-confirmed without payment', sanitizeForLog({
+      logger.info('Razorpay order created for booking', sanitizeForLog({
         bookingId,
+        orderId: razorpayOrder.id,
         amount: booking.price,
         commission,
         vendorAmount,
       }));
 
       return {
-        bookingId,
+        orderId: razorpayOrder.id,
         amount: booking.price,
         currency: 'INR',
-        paymentMethod: 'cash',
-        paymentStatus: 'paid',
-        message: 'Booking confirmed without payment',
+        key: process.env.RAZORPAY_KEY_ID,
+        bookingId,
       };
     } catch (error) {
       logger.error('Create order failed', sanitizeForLog({ 
@@ -139,15 +128,31 @@ class PaymentService {
   }
 
   /**
-   * Verify Payment - PAYMENT DISABLED
-   * Directly confirms booking without payment verification
+   * Verify Payment and confirm booking
+   * @param {Object} paymentData - { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingId }
+   * @returns {Promise<Object>} - Updated booking
    */
   async verifyPayment(paymentData) {
     const session = await mongoose.startSession();
     session.startTransaction();
 
     try {
-      const { bookingId } = paymentData;
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingId } = paymentData;
+
+      // Verify signature using razorpayService
+      const isValidSignature = razorpayService.verifySignature({
+        orderId: razorpay_order_id,
+        paymentId: razorpay_payment_id,
+        signature: razorpay_signature,
+      });
+
+      if (!isValidSignature) {
+        logger.error('Invalid payment signature', sanitizeForLog({
+          bookingId,
+          orderId: razorpay_order_id,
+        }));
+        throw new Error('Payment signature verification failed - payment is invalid');
+      }
 
       // Update booking within transaction
       const booking = await Booking.findById(bookingId)
@@ -159,21 +164,54 @@ class PaymentService {
         throw new Error('Booking not found');
       }
 
-      if (booking.paymentStatus === 'paid' && (booking.meetingId || booking.zoomMeetingId)) {
+      // Verify order ID matches
+      if (booking.razorpayOrderId !== razorpay_order_id) {
+        await session.abortTransaction();
+        logger.error('Order ID mismatch', sanitizeForLog({
+          bookingId,
+          expectedOrderId: booking.razorpayOrderId,
+          receivedOrderId: razorpay_order_id,
+        }));
+        throw new Error('Payment order ID does not match booking');
+      }
+
+      if (booking.paymentStatus === 'paid' && booking.razorpayPaymentId) {
         await session.commitTransaction();
         return {
           bookingId,
           paymentStatus: 'paid',
           status: booking.status,
-          message: 'Payment already verified and meeting ready',
+          message: 'Payment already verified',
         };
       }
 
-      // PAYMENT DISABLED - Direct confirmation
+      // Capture payment
+      const capturedPayment = await razorpayService.capturePayment(
+        razorpay_payment_id,
+        booking.price,
+        'INR'
+      );
+
+      // Get payment method from Razorpay
+      let paymentMethod = 'online';
+      try {
+        const paymentDetails = await razorpayService.getPaymentDetails(razorpay_payment_id);
+        paymentMethod = paymentDetails.method || 'online';
+      } catch (err) {
+        logger.warn('Could not fetch payment method', sanitizeForLog({
+          paymentId: razorpay_payment_id,
+          error: err.message,
+        }));
+      }
+
+      // Update booking status
       booking.paymentStatus = 'paid';
       booking.status = 'confirmed';
+      booking.paymentMethod = paymentMethod;
+      booking.razorpayPaymentId = razorpay_payment_id;
+      booking.razorpaySignature = razorpay_signature;
 
-      // FIXED: Create Zoom meeting BEFORE committing transaction
+      // Create Zoom meeting for video consultations BEFORE committing transaction
       let meetingCreated = false;
       const isVideoCall = booking.consultationType && ['video-call', 'VIDEO_CALL'].includes(String(booking.consultationType));
       if (booking.serviceType === 'doctor' && isVideoCall) {
@@ -216,6 +254,18 @@ class PaymentService {
         }
       }
 
+      // Update Payment record
+      await Payment.findOneAndUpdate(
+        { razorpayOrderId: razorpay_order_id },
+        {
+          razorpayPaymentId: razorpay_payment_id,
+          razorpaySignature: razorpay_signature,
+          status: 'captured',
+          paymentMethod: paymentMethod,
+        },
+        { session }
+      );
+
       // Save booking with all updates
       await booking.save({ session });
 
@@ -251,9 +301,10 @@ class PaymentService {
         // Don't fail - notifications are not critical
       }
 
-      logger.info('Payment verified successfully (simplified)', sanitizeForLog({
+      logger.info('Payment verified and booking confirmed', sanitizeForLog({
         bookingId,
-        paymentMethod: booking.paymentMethod,
+        paymentId: razorpay_payment_id,
+        paymentMethod,
         meetingCreated,
       }));
 
