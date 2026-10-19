@@ -126,6 +126,10 @@ const StoreOrderSchema = new mongoose.Schema(
     actualDeliveryDate: Date,
     cancellationReason: String,
     cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    razorpayOrderId: {
+      type: String,
+      trim: true,
+    },
   },
   { timestamps: true }
 );

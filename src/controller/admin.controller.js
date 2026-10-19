@@ -1175,6 +1175,19 @@ const adminRefundPayment = async (req, res) => {
       );
     }
 
+    // Check if refund is already in progress or processed
+    if (payment.refundStatus === 'processing') {
+      return res.status(400).json(
+        errorResponse('Refund already in progress')
+      );
+    }
+
+    if (payment.refundStatus === 'processed') {
+      return res.status(400).json(
+        errorResponse('Payment has already been refunded')
+      );
+    }
+
     // Validate razorpayPaymentId exists
     if (!payment.razorpayPaymentId) {
       return res.status(400).json(
