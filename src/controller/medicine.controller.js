@@ -36,8 +36,25 @@ const getAllMedicines = async (req, res) => {
 
     // Filter by category
     if (category) {
-      const sanitized = category.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\s*(&|and)\s*/gi, '\\s*(&|and)\\s*');
-      query.category = { $regex: new RegExp(`^${sanitized}$`, 'i') };
+      // Try to find category by name in MedicineCategory collection
+      try {
+        const categoryDoc = await MedicineCategory.findOne({
+          name: { $regex: new RegExp(`^${category}$`, 'i') },
+          isActive: true,
+        });
+        
+        if (categoryDoc) {
+          query.category = categoryDoc._id;
+        } else {
+          // Fallback: legacy String category filter for backward compatibility
+          const sanitized = category.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\s*(&|and)\s*/gi, '\\s*(&|and)\\s*');
+          query.category = { $regex: new RegExp(`^${sanitized}$`, 'i') };
+        }
+      } catch (err) {
+        // If category lookup fails, fallback to String regex
+        const sanitized = category.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\s*(&|and)\s*/gi, '\\s*(&|and)\\s*');
+        query.category = { $regex: new RegExp(`^${sanitized}$`, 'i') };
+      }
     }
 
     // Filter by price range
@@ -66,15 +83,26 @@ const getAllMedicines = async (req, res) => {
 
     const skip = (Number(page) - 1) * Number(limit);
 
-    const [medicines, total] = await Promise.all([
+    const [medicinesRaw, total] = await Promise.all([
       Medicine.find(query)
         .select('-__v')
+        .populate('category', 'name icon isActive')
         .skip(skip)
         .limit(Number(limit))
         .sort(sortOptions)
         .lean(),
       Medicine.countDocuments(query),
     ]);
+
+    // Filter out medicines whose category is inactive
+    const medicines = medicinesRaw.filter(m => {
+      // If category is populated and exists, check if it's active
+      if (m.category && typeof m.category === 'object' && m.category.isActive !== undefined) {
+        return m.category.isActive !== false;
+      }
+      // If category is just a string (legacy), include it
+      return true;
+    });
 
     // Calculate discount percentage and clean URLs
     const medicinesWithDiscount = medicines.map((medicine) => {
@@ -116,6 +144,56 @@ const getAllMedicines = async (req, res) => {
     );
   } catch (error) {
     console.error('Get medicines error:', error);
+    res.status(500).json(errorResponse(error.message || 'Failed to fetch medicines'));
+  }
+};
+
+// Public API - Get medicines by category ID with pagination
+const getMedicinesByCategoryController = async (req, res) => {
+  try {
+    const { categoryId } = req.params;
+    const { page = 1, limit = 20 } = req.query;
+
+    // Find category and verify it's active
+    const category = await MedicineCategory.findOne({
+      _id: categoryId,
+      isActive: true,
+    });
+
+    if (!category) {
+      return res.status(404).json(errorResponse('Category not found or inactive'));
+    }
+
+    const skip = (Number(page) - 1) * Number(limit);
+
+    const query = {
+      category: categoryId,
+      isActive: true,
+      stock: { $gt: 0 },
+    };
+
+    const [medicines, total] = await Promise.all([
+      Medicine.find(query)
+        .populate('category', 'name icon')
+        .select('-__v')
+        .skip(skip)
+        .limit(Number(limit))
+        .sort({ name: 1 })
+        .lean(),
+      Medicine.countDocuments(query),
+    ]);
+
+    res.json(
+      paginatedResponse(
+        'Medicines fetched successfully',
+        medicines,
+        Number(page),
+        Number(limit),
+        total
+      )
+    );
+  } catch (error) {
+    console.error('Get medicines by category error:', error);
     res.status(500).json(errorResponse(error.message || 'Failed to fetch medicines'));
   }
 };
@@ -543,6 +621,7 @@ const adminDeleteMedicineCategory = async (req, res) => {
 export {
   getAllMedicines,
   getMedicineById,
+  getMedicinesByCategoryController,
   getCategories,
   checkAvailability,
   addMedicine,

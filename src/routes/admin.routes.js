@@ -28,10 +28,17 @@ import {
   adminRefundPayment,
 } from "../controller/admin.controller.js";
 
+import {
+  getAllCategories,
+  createCategory,
+  updateCategory,
+  toggleCategoryStatus,
+} from "../controller/admin-medicine-category.controller.js";
+
 import { authenticate } from "../middleware/auth.middleware.js";
 import { authorizeAdmin } from "../middleware/role.middleware.js";
 import { validateParams, validate } from "../middleware/validation.middleware.js";
-import { idParamSchema, medicineSchema, bloodStockUpdateSchema, ambulanceSchema, pathologyTestSchema } from "../validators/schemas.js";
+import { idParamSchema, medicineSchema, bloodStockUpdateSchema, ambulanceSchema, pathologyTestSchema, medicineCategorySchema } from "../validators/schemas.js";
 import { uploadMedicineImage, uploadMedicineImages } from "../middleware/upload.middleware.js";
 
 const router = Router();
@@ -143,6 +150,25 @@ router.put(
 );
 
 router.get("/pathology", getAllPathologyLabs);
+
+// ==================== MEDICINE CATEGORY MANAGEMENT ====================
+router.get("/medicine-categories", getAllCategories);
+router.post(
+  "/medicine-categories",
+  validate(medicineCategorySchema),
+  createCategory
+);
+router.put(
+  "/medicine-categories/:id",
+  validateParams(idParamSchema),
+  validate(medicineCategorySchema),
+  updateCategory
+);
+router.patch(
+  "/medicine-categories/:id/toggle",
+  validateParams(idParamSchema),
+  toggleCategoryStatus
+);
 
 // ==================== ANALYTICS & REPORTS ====================
 router.get("/stats/services", getServiceStats);

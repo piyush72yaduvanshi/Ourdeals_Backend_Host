@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getAllMedicines,
   getMedicineById,
+  getMedicinesByCategoryController,
   getCategories,
   checkAvailability,
   addMedicine,
@@ -35,6 +36,7 @@ const MODULE_TYPE = 'medicines';
 // 1. Public catalog & search
 router.get('/', getAllMedicines);
 router.get('/categories', getCategories);
+router.get('/category/:categoryId', getMedicinesByCategoryController);
 router.post('/check-availability', checkAvailability);
 
 // 2. Cart management

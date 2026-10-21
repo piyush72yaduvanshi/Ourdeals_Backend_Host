@@ -1,0 +1,49 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Implement medicine category management with show/hide controls. Adds icon and createdBy fields to MedicineCategory model, changes Medicine.category from String to ObjectId ref (backward-compatible), creates seed script for 8 default categories (Tablets, Syrups, Injections, Ointments, Drops, Supplements, Baby Care, First Aid), adds public category filtering endpoints, adds admin CRUD endpoints for category management, updates medicine controller to populate category and filter by category visibility.",
+  "status": "completed",
+  "steps": [
+    "Modify src/models/MedicineCategory.model.js: add icon field (String, trim, default ''), add createdBy field (ObjectId ref User). Insert after description field, before isActive",
+    "Modify src/models/Medicine.model.js: change category field from type String to type mongoose.Schema.Types.ObjectId, ref 'MedicineCategory', keep required: true and index: true. This is backward-compatible; existing String values in DB will coexist with new ObjectId references",
+    "Create scripts/seed-medicine-categories.js: connect to MongoDB, define 8 categories array: [{name: 'Tablets', icon: '💊', displayOrder: 1}, {name: 'Syrups', icon: '🧴', displayOrder: 2}, {name: 'Injections', icon: '💉', displayOrder: 3}, {name: 'Ointments', icon: '🧴', displayOrder: 4}, {name: 'Drops', icon: '💧', displayOrder: 5}, {name: 'Supplements', icon: '🌿', displayOrder: 6}, {name: 'Baby Care', icon: '👶', displayOrder: 7}, {name: 'First Aid', icon: '🏥', displayOrder: 8}]. Use MedicineCategory.findOneAndUpdate({name}, {$set: data}, {upsert: true, new: true}) for each to make idempotent. Log 'Seeded X categories'. Disconnect from DB. Follow pattern from src/seeds/medicines.seed.js",
+    "Create src/controller/admin-medicine-category.controller.js with 4 functions: getAllCategories(req, res) finds all categories including inactive sorted by displayOrder, returns successResponse; createCategory(req, res) creates category with createdBy: req.user.userId, returns successResponse; updateCategory(req, res) finds by params.id, updates with req.body (name, icon, description, displayOrder, isActive), returns successResponse; toggleCategoryStatus(req, res) finds by params.id, toggles isActive boolean, saves, returns successResponse. All use try-catch with logger.error and errorResponse on failure",
+    "Add medicineCategorySchema to src/validators/schemas.js: Joi.object({ name: Joi.string().required(), icon: Joi.string().allow(''), description: Joi.string().allow(''), displayOrder: Joi.number().default(0), isActive: Joi.boolean() }). Export schema",
+    "Modify src/routes/admin.routes.js: import getAllCategories, createCategory, updateCategory, toggleCategoryStatus from admin-medicine-category.controller.js. Add 4 routes after pathology routes (line ~125): GET /medicine-categories (getAllCategories), POST /medicine-categories (validate(medicineCategorySchema), createCategory), PUT /medicine-categories/:id (validateParams(idParamSchema), validate(medicineCategorySchema), updateCategory), PATCH /medicine-categories/:id/toggle (validateParams(idParamSchema), toggleCategoryStatus). All routes protected by existing authenticate + authorizeAdmin middleware",
+    "Modify src/controller/medicine.controller.js getAllMedicines function: in Medicine.find(query) chain, add .populate('category', 'name icon isActive'). After query execution, filter results: medicines = medicines.filter(m => m.category && m.category.isActive !== false). Update category filter logic: if category query param exists, try MedicineCategory.findOne({name: {$regex: new RegExp(`^${category}$`, 'i')}, isActive: true}), if found set query.category = categoryDoc._id, else fallback to String regex for legacy data",
+    "Add getMedicinesByCategoryController function to src/controller/medicine.controller.js: extract categoryId from req.params, page/limit from req.query (defaults 1/20). Find category by _id with isActive: true, return 404 if not found. Query Medicine.find({category: categoryId, isActive: true, stock: {$gt: 0}}).populate('category', 'name icon'). Implement pagination with skip/limit. Return paginatedResponse. Export function",
+    "Add route to src/routes/medicine.routes.js: GET /category/:categoryId (getMedicinesByCategoryController). Insert after GET /categories route (line ~13). No auth required (public endpoint)",
+    "Run seed script: node scripts/seed-medicine-categories.js. Verify output: 'Seeded 8 categories' in console. Check MongoDB MedicineCategory collection contains 8 documents with correct icons and displayOrder",
+    "Test public GET /api/v1/medicines/categories: verify response contains only categories with isActive: true, includes medicineCount per category, sorted by displayOrder ascending",
+    "Test public GET /api/v1/medicines/category/:categoryId: use categoryId from previous test, verify returns only medicines in that category with isActive: true and stock > 0, category field populated with name and icon",
+    "Test admin GET /api/v1/admin/medicine-categories with admin token: verify returns ALL categories including inactive, sorted by displayOrder",
+    "Test admin POST /api/v1/admin/medicine-categories with admin token and body {name: 'Test Category', icon: '🧪', displayOrder: 10}: verify creates category with createdBy set to admin user ID",
+    "Test admin PATCH /api/v1/admin/medicine-categories/:id/toggle with admin token: verify toggles isActive from true to false or vice versa. After toggling to false, verify public category endpoints no longer return that category or its medicines"
+  ],
+  "acceptance_criteria": [
+    "MedicineCategory model has icon (String) and createdBy (ObjectId ref User) fields",
+    "Medicine model category field is ObjectId ref MedicineCategory, backward-compatible with existing String values",
+    "Seed script creates 8 categories with emoji icons and display order, is idempotent (running twice creates no duplicates)",
+    "Public GET /medicines/categories returns only isActive: true categories sorted by displayOrder, includes medicineCount",
+    "Public GET /medicines/category/:categoryId returns medicines in that category only if category isActive: true, with pagination",
+    "Admin GET /medicine-categories returns ALL categories including inactive",
+    "Admin POST /medicine-categories creates category with createdBy field set",
+    "Admin PUT /medicine-categories/:id updates category fields (name, icon, description, displayOrder, isActive)",
+    "Admin PATCH /medicine-categories/:id/toggle flips isActive boolean",
+    "getAllMedicines populates category (name, icon, isActive) and filters out medicines whose category is inactive",
+    "Category filter in getAllMedicines supports both ObjectId (new) and String (legacy) formats"
+  ],
+  "verification": [
+    "Run seed script: node scripts/seed-medicine-categories.js. Verify console output: 'Seeded 8 categories'. Run again, verify no duplicates created (still 8 total)",
+    "Start server: npm run dev. Verify no errors, server starts on port 5001",
+    "Test public categories list: curl http://localhost:5001/api/v1/medicines/categories. Verify response contains array of categories with _id, name, slug, icon, description, count fields, only isActive: true, sorted by displayOrder",
+    "Test public category medicines: curl http://localhost:5001/api/v1/medicines/category/<categoryId>. Verify returns medicines array with category field populated (name, icon), pagination metadata included",
+    "Test admin get all categories: curl -H 'Authorization: Bearer <admin_token>' http://localhost:5001/api/v1/admin/medicine-categories. Verify returns ALL categories including those with isActive: false",
+    "Test admin create category: curl -X POST -H 'Authorization: Bearer <admin_token>' -H 'Content-Type: application/json' -d '{\"name\":\"Test Category\",\"icon\":\"🧪\",\"displayOrder\":10}' http://localhost:5001/api/v1/admin/medicine-categories. Verify response contains created category with createdBy field set",
+    "Test admin update category: curl -X PUT -H 'Authorization: Bearer <admin_token>' -H 'Content-Type: application/json' -d '{\"name\":\"Updated Name\",\"icon\":\"🔬\"}' http://localhost:5001/api/v1/admin/medicine-categories/<categoryId>. Verify response shows updated fields",
+    "Test admin toggle status: curl -X PATCH -H 'Authorization: Bearer <admin_token>' http://localhost:5001/api/v1/admin/medicine-categories/<categoryId>/toggle. Verify isActive flipped. Verify public endpoints no longer show inactive category",
+    "Test getAllMedicines with category filter: curl http://localhost:5001/api/v1/medicines?category=Tablets. Verify returns only medicines in Tablets category, category field populated, no medicines from inactive categories"
+  ],
+  "blocked_reason": null,
+  "findings": "Medicine category management successfully implemented. All 8 categories seeded (Tablets, Syrups, Injections, Ointments, Drops, Supplements, Baby Care, First Aid) with emoji icons. Medicine.category field changed from String to ObjectId ref MedicineCategory (backward-compatible). Admin CRUD endpoints added at /api/v1/admin/medicine-categories. Public category filtering endpoint added at /api/v1/medicines/category/:categoryId. getAllMedicines now populates category and filters inactive categories. Note: Mongoose deprecated 'new' option warning in seed script - cosmetic only, does not affect functionality."
+}

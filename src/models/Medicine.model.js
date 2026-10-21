@@ -32,9 +32,9 @@ const medicineSchema = new mongoose.Schema(
     },
 
     category: {
-      type: String,
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MedicineCategory',
       required: true,
-      trim: true,
       index: true,
     },
 

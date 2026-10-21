@@ -634,6 +634,14 @@ const resetPasswordOTPSchema = Joi.object({
   newPassword: Joi.string().min(6).required(),
 });
 
+const medicineCategorySchema = Joi.object({
+  name: Joi.string().required(),
+  icon: Joi.string().allow(''),
+  description: Joi.string().allow(''),
+  displayOrder: Joi.number().default(0),
+  isActive: Joi.boolean(),
+});
+
 export {
   registerSchema,
   loginSchema,
@@ -659,4 +667,5 @@ export {
   refundSchema,
   forgotPasswordOTPSchema,
   resetPasswordOTPSchema,
+  medicineCategorySchema,
 };
