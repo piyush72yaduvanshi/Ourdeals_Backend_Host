@@ -2,8 +2,10 @@ import { authService } from '../services/auth.service.js';
 import { s3Service } from '../services/s3.service.js';
 import { pushNotificationService } from '../services/firebase.service.js';
 import { notificationService } from '../services/notification.service.js';
+import { otpService } from '../services/otp.service.js';
 import { User } from '../models/User.model.js';
 import { validatePassword } from '../utils/password.util.js';
+import { hashPassword } from '../utils/password.util.js';
 import { successResponse, errorResponse, paginatedResponse } from '../utils/response.util.js';
 import { logger } from '../utils/logger.util.js';
 
@@ -574,6 +576,76 @@ const getUnreadCount = async (req, res) => {
   }
 };
 
+const forgotPasswordOTP = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    // Find user by email (case-insensitive)
+    const user = await User.findOne({ email: email.toLowerCase() });
+    
+    // Always return generic success message for security (don't reveal if email exists)
+    if (!user) {
+      logger.info('Forgot password OTP requested for non-existent email', { email });
+      return res.json(successResponse('OTP sent to your email'));
+    }
+
+    // Create and send OTP
+    await otpService.createAndSendOTP(
+      email.toLowerCase(),
+      'password_reset',
+      user.firstName || 'User'
+    );
+
+    logger.info('Password reset OTP sent', { email, userId: user._id });
+    return res.json(successResponse('OTP sent to your email'));
+  } catch (error) {
+    logger.error('Forgot password OTP endpoint failed', { error: error.message });
+    // Return generic success message even on error (security)
+    return res.json(successResponse('OTP sent to your email'));
+  }
+};
+
+const resetPasswordOTP = async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+
+    // Validate new password
+    const validation = validatePassword(newPassword);
+    if (!validation.valid) {
+      return res.status(400).json(errorResponse(validation.message));
+    }
+
+    // Verify OTP
+    await otpService.verifyOTP(email.toLowerCase(), otp, 'password_reset');
+
+    // Find user
+    const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
+    if (!user) {
+      return res.status(400).json(errorResponse('Invalid or expired OTP'));
+    }
+
+    // Hash and update password
+    user.password = await hashPassword(newPassword);
+    
+    // Invalidate all refresh tokens
+    user.refreshTokens = [];
+    user.tokenVersion += 1;
+    
+    await user.save();
+
+    // Invalidate the OTP
+    await otpService.invalidateOTP(email.toLowerCase(), 'password_reset');
+
+    logger.info('Password reset successful via OTP', { email, userId: user._id });
+    return res.json(successResponse('Password reset successful', {
+      message: 'Please login with your new password',
+    }));
+  } catch (error) {
+    logger.error('Reset password OTP endpoint failed', { error: error.message });
+    return res.status(400).json(errorResponse(error.message));
+  }
+};
+
 export const authController = {
   register,
   login,
@@ -591,4 +663,6 @@ export const authController = {
   markNotificationRead,
   markAllNotificationsRead,
   getUnreadCount,
+  forgotPasswordOTP,
+  resetPasswordOTP,
 };

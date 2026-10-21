@@ -622,6 +622,18 @@ const releasePayoutSchema = Joi.object({
   bookingId: Joi.string().optional(),
 });
 
+const forgotPasswordOTPSchema = Joi.object({
+  email: Joi.string().email().required(),
+});
+
+const resetPasswordOTPSchema = Joi.object({
+  email: Joi.string().email().required(),
+  otp: Joi.string().pattern(/^\d{6}$/).required().messages({
+    'string.pattern.base': 'OTP must be a 6-digit number',
+  }),
+  newPassword: Joi.string().min(6).required(),
+});
+
 export {
   registerSchema,
   loginSchema,
@@ -645,4 +657,6 @@ export {
   bankDetailsSchema,
   releasePayoutSchema,
   refundSchema,
+  forgotPasswordOTPSchema,
+  resetPasswordOTPSchema,
 };
