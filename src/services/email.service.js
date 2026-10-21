@@ -13,8 +13,8 @@ const initializeEmail = () => {
   if (initialized) return;
 
   try {
-    const { region, accessKeyId, secretAccessKey } = envConfig.aws;
-    fromEmail = process.env.AWS_SES_FROM_EMAIL || process.env.AWS_SES_SENDER_EMAIL || "noreply@ourdeals.in";
+    const { region, accessKeyId, secretAccessKey, sesFromEmail } = envConfig.aws;
+    fromEmail = sesFromEmail || process.env.AWS_SES_FROM_EMAIL || process.env.AWS_SES_SENDER_EMAIL || "ourdealsofficial@gmail.com";
 
     if (!region || !accessKeyId || !secretAccessKey) {
       logger.warn("AWS SES credentials not configured. Email disabled.");
@@ -42,14 +42,21 @@ const initializeEmail = () => {
  * @param {string} subject - email subject
  * @param {string} htmlBody - HTML email body
  * @param {string} textBody - plain text fallback
+ * @param {string} customFrom - optional custom sender address
  */
-const sendEmail = async (to, subject, htmlBody, textBody = null) => {
+const sendEmail = async (to, subject, htmlBody, textBody = null, customFrom = null) => {
+  if (!initialized || !sesClient) {
+    initializeEmail();
+  }
+
   if (!initialized || !sesClient) {
     logger.warn("AWS SES not initialized. Skipping email.", { to, subject });
     // Log the email content for development/debugging
     logger.info("📧 [EMAIL NOT SENT - SES DISABLED]", { to, subject, body: textBody || htmlBody });
     return null;
   }
+
+  const sender = (customFrom || fromEmail || "ourdealsofficial@gmail.com").trim();
 
   try {
     const params = {
@@ -74,13 +81,14 @@ const sendEmail = async (to, subject, htmlBody, textBody = null) => {
           Data: subject,
         },
       },
-      Source: fromEmail,
+      Source: sender,
     };
 
     const command = new SendEmailCommand(params);
     const response = await sesClient.send(command);
 
     logger.info("Email sent via AWS SES", {
+      from: sender,
       to,
       subject,
       messageId: response.MessageId,
@@ -90,6 +98,7 @@ const sendEmail = async (to, subject, htmlBody, textBody = null) => {
   } catch (error) {
     logger.error("AWS SES email send failed", {
       error: error.message,
+      from: sender,
       to,
       subject,
     });

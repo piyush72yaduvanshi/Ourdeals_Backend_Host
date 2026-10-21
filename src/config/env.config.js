@@ -61,6 +61,7 @@ export const envConfig = {
     },
     s3BucketName: process.env.AWS_S3_BUCKET_NAME,
     sqsQueueName: process.env.AWS_SQS_QUEUE_NAME,
+    sesFromEmail: process.env.AWS_SES_FROM_EMAIL || process.env.AWS_SES_SENDER_EMAIL || 'ourdealsofficial@gmail.com',
   },
   razorpay: {
     keyId: process.env.RAZORPAY_KEY_ID,
