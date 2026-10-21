@@ -25,6 +25,8 @@ import petCareRouter from "./routes/petCare.routes.js";
 import videoRoom from "./routes/video.routes.js";
 import accountRouter from "./routes/account.routes.js";
 import locationRouter from "./routes/location.routes.js";
+import testRouter from "./routes/test.routes.js";
+import testEmailRouter from "./routes/test-email.routes.js";
 import {
   errorHandler,
   notFoundHandler,
@@ -242,6 +244,8 @@ app.use("/api/v1/video", videoRoom);
 app.use("/api/v1/account", accountRouter); // Account deletion APIs
 app.use("/api/v1/locations", locationRouter); // Indian States & Districts API
 app.use("/api/v1/districts", locationRouter); // Alias for direct district lookup
+app.use("/api/test", testRouter); // Test endpoints (email, health checks)
+app.use("/api/test/email", testEmailRouter); // Email service testing endpoints
 
 app.get("/hello", (req, res) => {
   res.json({
