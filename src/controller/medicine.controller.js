@@ -25,35 +25,65 @@ const getAllMedicines = async (req, res) => {
 
     // Search by name, generic name, brand, or manufacturer
     if (search) {
-      query.$or = [
+      const searchConditions = [
         { name: { $regex: search, $options: 'i' } },
         { genericName: { $regex: search, $options: 'i' } },
         { manufacturer: { $regex: search, $options: 'i' } },
-        { brand: { $regex: search, $options: 'i' } },
-        { category: { $regex: search, $options: 'i' } },
+        { brand: { $regex: search, $options: 'i' } }
       ];
+      
+      // Only search String type categories for backward compatibility
+      try {
+        searchConditions.push({
+          $and: [
+            { category: { $type: 2 } }, // BSON type 2 = string
+            { category: { $regex: search, $options: 'i' } }
+          ]
+        });
+      } catch (err) {
+        // If type check fails, skip category search
+      }
+      
+      query.$or = searchConditions;
     }
 
     // Filter by category
     if (category) {
       // Try to find category by name in MedicineCategory collection
       try {
+        const escapedCategory = category.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
         const categoryDoc = await MedicineCategory.findOne({
-          name: { $regex: new RegExp(`^${category}$`, 'i') },
+          name: { $regex: new RegExp(`^${escapedCategory}$`, 'i') },
           isActive: true,
         });
         
         if (categoryDoc) {
-          query.category = categoryDoc._id;
+          // Match both ObjectId references and legacy String matches
+          const sanitized = category.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\s*(&|and)\s*/gi, '\\s*(&|and)\\s*');
+          query.$or = [
+            { category: categoryDoc._id },
+            {
+              $and: [
+                { category: { $type: 2 } }, // BSON type 2 = string
+                { category: { $regex: new RegExp(`^${sanitized}$`, 'i') } }
+              ]
+            }
+          ];
         } else {
           // Fallback: legacy String category filter for backward compatibility
           const sanitized = category.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\s*(&|and)\s*/gi, '\\s*(&|and)\\s*');
-          query.category = { $regex: new RegExp(`^${sanitized}$`, 'i') };
+          query.$and = [
+            { category: { $type: 2 } }, // BSON type 2 = string
+            { category: { $regex: new RegExp(`^${sanitized}$`, 'i') } }
+          ];
         }
       } catch (err) {
         // If category lookup fails, fallback to String regex
         const sanitized = category.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\s*(&|and)\s*/gi, '\\s*(&|and)\\s*');
-        query.category = { $regex: new RegExp(`^${sanitized}$`, 'i') };
+        query.$and = [
+          { category: { $type: 2 } }, // BSON type 2 = string
+          { category: { $regex: new RegExp(`^${sanitized}$`, 'i') } }
+        ];
       }
     }
 
@@ -83,10 +113,10 @@ const getAllMedicines = async (req, res) => {
 
     const skip = (Number(page) - 1) * Number(limit);
 
+    // Fetch medicines without population first (to avoid cast errors)
     const [medicinesRaw, total] = await Promise.all([
       Medicine.find(query)
         .select('-__v')
-        .populate('category', 'name icon isActive')
         .skip(skip)
         .limit(Number(limit))
         .sort(sortOptions)
@@ -94,8 +124,34 @@ const getAllMedicines = async (req, res) => {
       Medicine.countDocuments(query),
     ]);
 
+    // Manually populate categories to handle mixed String/ObjectId types
+    const categoryIds = medicinesRaw
+      .filter(m => m.category && typeof m.category === 'object')
+      .map(m => m.category);
+    
+    let categoryMap = {};
+    if (categoryIds.length > 0) {
+      const categories = await MedicineCategory.find({ _id: { $in: categoryIds } })
+        .select('name icon isActive')
+        .lean();
+      categoryMap = categories.reduce((map, cat) => {
+        map[cat._id.toString()] = cat;
+        return map;
+      }, {});
+    }
+
+    // Apply manual population
+    const medicinesPopulated = medicinesRaw.map(med => {
+      if (med.category && typeof med.category === 'object') {
+        const categoryId = med.category.toString();
+        med.category = categoryMap[categoryId] || null;
+      }
+      // If category is string (legacy), leave it as is
+      return med;
+    });
+
     // Filter out medicines whose category is inactive
-    const medicines = medicinesRaw.filter(m => {
+    const medicines = medicinesPopulated.filter(m => {
       // If category is populated and exists, check if it's active
       if (m.category && typeof m.category === 'object' && m.category.isActive !== undefined) {
         return m.category.isActive !== false;
@@ -172,9 +228,8 @@ const getMedicinesByCategoryController = async (req, res) => {
       stock: { $gt: 0 },
     };
 
-    const [medicines, total] = await Promise.all([
+    const [medicinesRaw, total] = await Promise.all([
       Medicine.find(query)
-        .populate('category', 'name icon')
         .select('-__v')
         .skip(skip)
         .limit(Number(limit))
@@ -182,6 +237,13 @@ const getMedicinesByCategoryController = async (req, res) => {
         .lean(),
       Medicine.countDocuments(query),
     ]);
+
+    // Manually populate category to avoid cast errors
+    const categoryData = await MedicineCategory.findById(categoryId).select('name icon').lean();
+    const medicines = medicinesRaw.map(med => ({
+      ...med,
+      category: categoryData
+    }));
 
     res.json(
       paginatedResponse(
@@ -259,15 +321,38 @@ const getCategories = async (req, res) => {
     if (dynamicCategories.length > 0) {
       const categoriesWithCount = await Promise.all(
         dynamicCategories.map(async (cat) => {
-          const count = await Medicine.countDocuments({
-            category: { $regex: new RegExp(`^${cat.name}$`, 'i') },
+          // Count medicines with ObjectId reference
+          const countByObjectId = await Medicine.countDocuments({
+            category: cat._id,
             isActive: true,
             stock: { $gt: 0 },
           });
+          
+          // Also count legacy String matches for backward compatibility
+          // Use $and with $type check to ensure field is string before regex
+          let countByString = 0;
+          try {
+            const escapedName = cat.name.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+            countByString = await Medicine.countDocuments({
+              $and: [
+                { category: { $type: 2 } }, // BSON type 2 = string
+                { category: { $regex: new RegExp(`^${escapedName}$`, 'i') } },
+                { isActive: true },
+                { stock: { $gt: 0 } }
+              ]
+            });
+          } catch (err) {
+            // If string count fails, just use ObjectId count
+            console.error('Legacy string category count error:', err.message);
+          }
+          
+          const count = countByObjectId + countByString;
+          
           return {
             _id: cat._id,
             name: cat.name,
             slug: cat.slug,
+            icon: cat.icon,
             image: cat.image,
             description: cat.description,
             count,
@@ -277,11 +362,11 @@ const getCategories = async (req, res) => {
       return res.json(successResponse('Categories fetched', categoriesWithCount));
     }
 
-    // Fallback: distinct query from Medicine collection
+    // Fallback: distinct query from Medicine collection for legacy String categories
     const categories = await Medicine.distinct('category', { 
       isActive: true,
       stock: { $gt: 0 }
-    });
+    }).then(cats => cats.filter(c => typeof c === 'string'));
 
     const categoriesWithCount = await Promise.all(
       categories.map(async (category) => {
