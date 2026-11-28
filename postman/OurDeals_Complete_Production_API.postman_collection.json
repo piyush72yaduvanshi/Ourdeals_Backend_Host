@@ -1,0 +1,881 @@
+{
+  "info": {
+    "_postman_id": "production-complete-2024",
+    "name": "OurDeals Healthcare - Complete Production API",
+    "description": "Complete API collection for OurDeals Healthcare Backend including:\n- Authentication (Login, Register, OTP Password Reset)\n- Razorpay Payment Integration (8 Vendors)\n- Medicine Categories (with Show/Hide)\n- Doctor, Ambulance, Nurse, Pathology, Physiotherapy\n- Pet Care & Store Commerce\n- Admin Management\n- Email Testing\n\nVersion: 2.0 (Production Ready)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{auth_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global test for all requests",
+          "pm.test('Status code is not 5xx', function () {",
+          "    pm.expect(pm.response.code).to.be.below(500);",
+          "});",
+          "",
+          "pm.test('Response time is acceptable', function () {",
+          "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "🔐 1. Authentication",
+      "item": [
+        {
+          "name": "Register Patient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.accessToken) {",
+                  "        pm.environment.set('auth_token', jsonData.data.accessToken);",
+                  "        pm.environment.set('user_id', jsonData.data.user._id);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Patient\",\n  \"email\": \"patient@test.com\",\n  \"password\": \"Test@12345\",\n  \"phone\": \"+919876543210\",\n  \"role\": \"patient\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Register a new patient account"
+          }
+        },
+        {
+          "name": "Register Doctor",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dr. Test Doctor\",\n  \"email\": \"doctor@test.com\",\n  \"password\": \"Test@12345\",\n  \"phone\": \"+919876543211\",\n  \"role\": \"doctor\",\n  \"specialization\": \"General Physician\",\n  \"experience\": 5,\n  \"consultationFee\": 500\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "register"]
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('auth_token', jsonData.data.accessToken);",
+                  "    pm.environment.set('refresh_token', jsonData.data.refreshToken);",
+                  "    pm.environment.set('user_id', jsonData.data.user._id);",
+                  "    pm.test('Login successful', function () {",
+                  "        pm.expect(jsonData.success).to.be.true;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"password\": \"{{test_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Login with email and password"
+          }
+        },
+        {
+          "name": "Forgot Password - Request OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('OTP sent successfully', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_email}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/forgot-password-otp",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "forgot-password-otp"]
+            },
+            "description": "Request OTP for password reset (sent to email)"
+          }
+        },
+        {
+          "name": "Reset Password - Verify OTP",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"otp\": \"123456\",\n  \"newPassword\": \"NewPass@123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/reset-password-otp",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "reset-password-otp"]
+            },
+            "description": "Verify OTP and reset password"
+          }
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "me"]
+            }
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/refresh",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "refresh"]
+            }
+          }
+        }
+      ],
+      "description": "Authentication endpoints including OTP-based password reset"
+    },
+    {
+      "name": "💳 2. Razorpay Payments",
+      "item": [
+        {
+          "name": "Create Payment Order - Doctor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('razorpay_order_id', jsonData.data.orderId);",
+                  "    pm.environment.set('payment_amount', jsonData.data.amount);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{booking_id}}\",\n  \"vendorType\": \"doctor\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/payments/create-order",
+              "host": ["{{base_url}}"],
+              "path": ["payments", "create-order"]
+            },
+            "description": "Create Razorpay payment order for doctor consultation"
+          }
+        },
+        {
+          "name": "Create Payment Order - Medicine",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{order_id}}\",\n  \"vendorType\": \"medicine\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/payments/create-order",
+              "host": ["{{base_url}}"],
+              "path": ["payments", "create-order"]
+            }
+          }
+        },
+        {
+          "name": "Create Payment Order - Ambulance",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{booking_id}}\",\n  \"vendorType\": \"ambulance\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/payments/create-order",
+              "host": ["{{base_url}}"],
+              "path": ["payments", "create-order"]
+            }
+          }
+        },
+        {
+          "name": "Verify Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Idempotency-Key", "value": "{{$guid}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": \"{{booking_id}}\",\n  \"vendorType\": \"doctor\",\n  \"razorpay_order_id\": \"{{razorpay_order_id}}\",\n  \"razorpay_payment_id\": \"pay_SAMPLE123\",\n  \"razorpay_signature\": \"sample_signature_hash\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/payments/verify",
+              "host": ["{{base_url}}"],
+              "path": ["payments", "verify"]
+            },
+            "description": "Verify payment signature after Razorpay checkout"
+          }
+        },
+        {
+          "name": "Get Payment by Booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/payments/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["payments", "booking", "{{booking_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Webhook (Payment Captured)",
+          "request": {
+            "auth": {"type": "noauth"},
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "X-Razorpay-Signature", "value": "sample_webhook_signature"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"pay_SAMPLE123\",\n        \"order_id\": \"{{razorpay_order_id}}\",\n        \"amount\": 50000,\n        \"method\": \"card\",\n        \"status\": \"captured\"\n      }\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/payments/webhook",
+              "host": ["{{base_url}}"],
+              "path": ["payments", "webhook"]
+            }
+          }
+        }
+      ],
+      "description": "Razorpay payment integration for all 8 vendor types"
+    },
+    {
+      "name": "💊 3. Medicine & Categories",
+      "item": [
+        {
+          "name": "Get All Categories (Public)",
+          "request": {
+            "auth": {"type": "noauth"},
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/medicines/categories",
+              "host": ["{{base_url}}"],
+              "path": ["medicines", "categories"]
+            },
+            "description": "Get all active medicine categories (sorted by display order)"
+          }
+        },
+        {
+          "name": "Get Medicines by Category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/medicines/category/{{category_id}}?page=1&limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["medicines", "category", "{{category_id}}"],
+              "query": [
+                {"key": "page", "value": "1"},
+                {"key": "limit", "value": "10"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search Medicines",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/medicines?search=paracetamol&page=1&limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["medicines"],
+              "query": [
+                {"key": "search", "value": "paracetamol"},
+                {"key": "page", "value": "1"},
+                {"key": "limit", "value": "10"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Medicine Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/medicines/{{medicine_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["medicines", "{{medicine_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Create Medicine Order (Online Payment)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('order_id', jsonData.data._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"medicine\": \"{{medicine_id}}\",\n      \"quantity\": 2\n    }\n  ],\n  \"deliveryAddress\": {\n    \"street\": \"123 Test Street\",\n    \"city\": \"Mumbai\",\n    \"state\": \"Maharashtra\",\n    \"zipCode\": \"400001\"\n  },\n  \"paymentMethod\": \"online\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/medicines/orders",
+              "host": ["{{base_url}}"],
+              "path": ["medicines", "orders"]
+            }
+          }
+        }
+      ],
+      "description": "Medicine management with category filtering"
+    },
+    {
+      "name": "🏥 4. Doctor & Bookings",
+      "item": [
+        {
+          "name": "Get Available Doctors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/patient/doctors?specialization=General Physician&page=1&limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["patient", "doctors"],
+              "query": [
+                {"key": "specialization", "value": "General Physician"},
+                {"key": "page", "value": "1"},
+                {"key": "limit", "value": "10"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Doctor Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/patient/doctors/{{doctor_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["patient", "doctors", "{{doctor_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Create Booking (Cash)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('booking_id', jsonData.data._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctor\": \"{{doctor_id}}\",\n  \"scheduledTime\": \"2024-12-25T10:00:00.000Z\",\n  \"consultationType\": \"in-person\",\n  \"symptoms\": \"Fever and headache\",\n  \"paymentMethod\": \"cash\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/bookings",
+              "host": ["{{base_url}}"],
+              "path": ["bookings"]
+            }
+          }
+        },
+        {
+          "name": "Create Booking (Online Payment)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctor\": \"{{doctor_id}}\",\n  \"scheduledTime\": \"2024-12-25T10:00:00.000Z\",\n  \"consultationType\": \"video-call\",\n  \"symptoms\": \"Cold and cough\",\n  \"paymentMethod\": \"online\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/bookings",
+              "host": ["{{base_url}}"],
+              "path": ["bookings"]
+            }
+          }
+        },
+        {
+          "name": "Get My Bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/patient/bookings?page=1&limit=10",
+              "host": ["{{base_url}}"],
+              "path": ["patient", "bookings"],
+              "query": [
+                {"key": "page", "value": "1"},
+                {"key": "limit", "value": "10"}
+              ]
+            }
+          }
+        }
+      ],
+      "description": "Doctor booking with cash and online payment"
+    },
+    {
+      "name": "🚑 5. Ambulance",
+      "item": [
+        {
+          "name": "Get Available Ambulances",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/patient/ambulances?latitude=19.0760&longitude=72.8777",
+              "host": ["{{base_url}}"],
+              "path": ["patient", "ambulances"],
+              "query": [
+                {"key": "latitude", "value": "19.0760"},
+                {"key": "longitude", "value": "72.8777"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "Book Ambulance (Online)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickupLocation\": {\n    \"latitude\": 19.0760,\n    \"longitude\": 72.8777,\n    \"address\": \"Mumbai Central\"\n  },\n  \"dropLocation\": {\n    \"latitude\": 19.1136,\n    \"longitude\": 72.9083,\n    \"address\": \"Lilavati Hospital\"\n  },\n  \"ambulanceType\": \"basic\",\n  \"patientCondition\": \"stable\",\n  \"paymentMethod\": \"online\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/patient/ambulances/book",
+              "host": ["{{base_url}}"],
+              "path": ["patient", "ambulances", "book"]
+            }
+          }
+        }
+      ],
+      "description": "Ambulance booking with online payment support"
+    },
+    {
+      "name": "👨‍💼 6. Admin",
+      "item": [
+        {
+          "name": "Admin Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('admin_token', jsonData.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Get All Payments",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/payments?page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "payments"],
+              "query": [
+                {"key": "page", "value": "1"},
+                {"key": "limit", "value": "20"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "Payment Statistics",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/payments/stats",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "payments", "stats"]
+            }
+          }
+        },
+        {
+          "name": "Process Refund",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]
+            },
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Customer requested refund\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/payments/{{payment_id}}/refund",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "payments", "{{payment_id}}", "refund"]
+            }
+          }
+        },
+        {
+          "name": "Get All Categories (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/medicine-categories",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "medicine-categories"]
+            }
+          }
+        },
+        {
+          "name": "Create Category",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]
+            },
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New Category\",\n  \"description\": \"Category description\",\n  \"icon\": \"💊\",\n  \"displayOrder\": 10,\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/medicine-categories",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "medicine-categories"]
+            }
+          }
+        },
+        {
+          "name": "Toggle Category Status",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/medicine-categories/{{category_id}}/toggle",
+              "host": ["{{base_url}}"],
+              "path": ["admin", "medicine-categories", "{{category_id}}", "toggle"]
+            },
+            "description": "Toggle category isActive status (show/hide)"
+          }
+        }
+      ],
+      "description": "Admin management endpoints"
+    },
+    {
+      "name": "📧 7. Email Testing",
+      "item": [
+        {
+          "name": "Check Email Service Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/test/email-status",
+              "host": ["{{base_url}}"],
+              "path": ["test", "email-status"]
+            }
+          }
+        },
+        {
+          "name": "Send Test Email - Welcome",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"welcome\",\n  \"to\": \"{{test_email}}\",\n  \"name\": \"Test User\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/test/email",
+              "host": ["{{base_url}}"],
+              "path": ["test", "email"]
+            }
+          }
+        },
+        {
+          "name": "Send Test Email - OTP",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"otp\",\n  \"to\": \"{{test_email}}\",\n  \"name\": \"Test User\",\n  \"otp\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/test/email",
+              "host": ["{{base_url}}"],
+              "path": ["test", "email"]
+            }
+          }
+        },
+        {
+          "name": "Send Test Email - Payment",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"payment\",\n  \"to\": \"{{test_email}}\",\n  \"name\": \"Test User\",\n  \"paymentDetails\": {\n    \"bookingId\": \"TEST123\",\n    \"amount\": 500,\n    \"method\": \"Razorpay\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/test/email",
+              "host": ["{{base_url}}"],
+              "path": ["test", "email"]
+            }
+          }
+        }
+      ],
+      "description": "Email service testing endpoints"
+    },
+    {
+      "name": "🔍 8. Health Check",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Check API health and service status"
+          }
+        },
+        {
+          "name": "Database Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health/db",
+              "host": ["{{base_url}}"],
+              "path": ["health", "db"]
+            }
+          }
+        }
+      ],
+      "description": "Health check and diagnostics"
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5001/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "auth_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "admin_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refresh_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "doctor_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "medicine_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "category_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "order_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "payment_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "razorpay_order_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "payment_amount",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "test_email",
+      "value": "test@example.com",
+      "type": "string"
+    },
+    {
+      "key": "test_password",
+      "value": "Test@12345",
+      "type": "string"
+    },
+    {
+      "key": "admin_email",
+      "value": "admin@ourdeals.com",
+      "type": "string"
+    },
+    {
+      "key": "admin_password",
+      "value": "Admin@123",
+      "type": "string"
+    }
+  ]
+}

@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zoom API Setup - Visual Guide</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .step {
+            margin-bottom: 40px;
+            padding: 30px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            border-left: 5px solid #667eea;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .step:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .step-number {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 40px;
+            font-weight: bold;
+            font-size: 1.2em;
+            margin-right: 15px;
+        }
+
+        .step-title {
+            display: inline-block;
+            font-size: 1.5em;
+            color: #333;
+            margin-bottom: 15px;
+            vertical-align: middle;
+        }
+
+        .step-content {
+            margin-left: 55px;
+            color: #555;
+            line-height: 1.8;
+        }
+
+        .step-content ol, .step-content ul {
+            margin: 15px 0;
+            padding-left: 20px;
+        }
+
+        .step-content li {
+            margin: 10px 0;
+        }
+
+        .link-box {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            border: 2px solid #667eea;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .link-box a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+
+        .link-box button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .link-box button:hover {
+            background: #764ba2;
+        }
+
+        .credential-box {
+            background: #2d3748;
+            color: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+            font-family: 'Courier New', monospace;
+        }
+
+        .credential-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 0;
+            padding: 10px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 6px;
+        }
+
+        .credential-label {
+            color: #a0aec0;
+            font-weight: 600;
+        }
+
+        .credential-value {
+            color: #68d391;
+            font-size: 0.9em;
+        }
+
+        .warning-box {
+            background: #fff3cd;
+            border-left: 5px solid #ffc107;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+        }
+
+        .warning-box strong {
+            color: #856404;
+            display: block;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .success-box {
+            background: #d4edda;
+            border-left: 5px solid #28a745;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+        }
+
+        .success-box strong {
+            color: #155724;
+            display: block;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .info-box {
+            background: #d1ecf1;
+            border-left: 5px solid #17a2b8;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+        }
+
+        .info-box strong {
+            color: #0c5460;
+            display: block;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .code-block {
+            background: #2d3748;
+            color: #68d391;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+            font-family: 'Courier New', monospace;
+            overflow-x: auto;
+            position: relative;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85em;
+        }
+
+        .copy-btn:hover {
+            background: #764ba2;
+        }
+
+        .scope-list {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .scope-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+            display: flex;
+            align-items: center;
+        }
+
+        .scope-item:hover {
+            border-color: #667eea;
+        }
+
+        .scope-check {
+            color: #28a745;
+            font-size: 1.5em;
+            margin-right: 15px;
+        }
+
+        .scope-name {
+            font-family: 'Courier New', monospace;
+            color: #667eea;
+            font-weight: 600;
+            flex: 1;
+        }
+
+        .scope-desc {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+            border-left: 3px solid #667eea;
+            margin: 20px 0;
+        }
+
+        .timeline-item {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -36px;
+            top: 5px;
+            width: 12px;
+            height: 12px;
+            background: #667eea;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 0 0 3px #667eea;
+        }
+
+        .checklist {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+        }
+
+        .checklist-item {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 6px;
+            transition: background 0.3s;
+        }
+
+        .checklist-item:hover {
+            background: #f8f9fa;
+        }
+
+        .checklist-item input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            margin-right: 15px;
+            cursor: pointer;
+        }
+
+        .progress-bar {
+            background: #e0e0e0;
+            height: 30px;
+            border-radius: 15px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            height: 100%;
+            width: 0%;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 15px;
+            margin: 30px 0;
+            justify-content: space-between;
+        }
+
+        .nav-btn {
+            padding: 15px 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            flex: 1;
+        }
+
+        .nav-btn:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+        }
+
+        .footer {
+            background: #2d3748;
+            color: white;
+            padding: 30px 40px;
+            text-align: center;
+        }
+
+        .footer a {
+            color: #68d391;
+            text-decoration: none;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                border-radius: 0;
+            }
+            
+            .header {
+                padding: 30px 20px;
+            }
+            
+            .header h1 {
+                font-size: 1.8em;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+            
+            .step-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔑 Zoom API Setup Guide</h1>
+            <p>Complete Step-by-Step Visual Guide</p>
+        </div>
+
+        <div class="content">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress">0%</div>
+            </div>
+
+            <!-- Step 1 -->
+            <div class="step">
+                <span class="step-number">1</span>
+                <h2 class="step-title">Create/Login Zoom Account</h2>
+                <div class="step-content">
+                    <p>First, you need a Zoom account (Free account works fine for testing).</p>
+                    
+                    <div class="link-box">
+                        <a href="https://zoom.us/signup" target="_blank">🔗 Go to Zoom Signup</a>
+                        <button onclick="window.open('https://zoom.us/signup', '_blank')">Open Link</button>
+                    </div>
+
+                    <ul>
+                        <li>Enter your work email</li>
+                        <li>Verify your email</li>
+                        <li>Complete profile setup</li>
+                        <li>Accept terms and conditions</li>
+                    </ul>
+
+                    <div class="success-box">
+                        <strong>✅ Tip:</strong>
+                        Use a professional email for production apps. Free account works but has 40-minute limit on group calls.
+                    </div>
+
+                    <div class="checklist">
+                        <div class="checklist-item">
+                            <input type="checkbox" id="check1" onchange="updateProgress()">
+                            <label for="check1">Zoom account created and verified</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="step">
+                <span class="step-number">2</span>
+                <h2 class="step-title">Access Zoom Marketplace</h2>
+                <div class="step-content">
+                    <p>Navigate to Zoom's developer platform where you'll create your app.</p>
+                    
+                    <div class="link-box">
+                        <a href="https://marketplace.zoom.us/" target="_blank">🔗 Zoom Marketplace</a>
+                        <button onclick="window.open('https://marketplace.zoom.us/', '_blank')">Open Link</button>
+                    </div>
+
+                    <div class="timeline">
+                        <div class="timeline-item">
+                            <strong>Step 1:</strong> Click "Sign In" button (top right)
+                        </div>
+                        <div class="timeline-item">
+                            <strong>Step 2:</strong> Login with your Zoom credentials
+                        </div>
+                        <div class="timeline-item">
+                            <strong>Step 3:</strong> Accept marketplace terms if prompted
+                        </div>
+                    </div>
+
+                    <div class="checklist">
+                        <div class="checklist-item">
+                            <input type="checkbox" id="check2" onchange="updateProgress()">
+                            <label for="check2">Logged into Zoom Marketplace</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="step">
+                <span class="step-number">3</span>
+                <h2 class="step-title">Create Server-to-Server OAuth App</h2>
+                <div class="step-content">
+                    <p>This is the most important step. Make sure you choose the correct app type.</p>
+                    
+                    <div class="link-box">
+                        <a href="https://marketplace.zoom.us/develop/create" target="_blank">🔗 Create App</a>
+                        <button onclick="window.open('https://marketplace.zoom.us/develop/create', '_blank')">Open Link</button>
+                    </div>
+
+                    <div class="warning-box">
+                        <strong>⚠️ Important:</strong>
+                        Choose <strong>"Server-to-Server OAuth"</strong> - NOT "OAuth" or "JWT" (deprecated)
+                    </div>
+
+                    <ol>
+                        <li>Click on <strong>"Develop"</strong> in top navigation</li>
+                        <li>Select <strong>"Build App"</strong> from dropdown</li>
+                        <li>Find the <strong>"Server-to-Server OAuth"</strong> card</li>
+                        <li>Click <strong>"Create"</strong> button on that card</li>
+                        <li>Enter App Name: <code>OurDeals Healthcare Video</code></li>
+                        <li>Click <strong>"Create"</strong></li>
+                    </ol>
+
+                    <div class="info-box">
+                        <strong>💡 Why Server-to-Server OAuth?</strong>
+                        It's perfect for backend applications like yours - no user authorization needed, automatic token refresh, and more secure.
+                    </div>
+
+                    <div class="checklist">
+                        <div class="checklist-item">
+                            <input type="checkbox" id="check3" onchange="updateProgress()">
+                            <label for="check3">Created Server-to-Server OAuth app</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 4 -->
+            <div class="step">
+                <span class="step-number">4</span>
+                <h2 class="step-title">Copy Your Credentials</h2>
+                <div class="step-content">
+                    <p>After creating the app, you'll see your credentials. Copy them immediately!</p>
+
+                    <div class="credential-box">
+                        <div class="credential-item">
+                            <span class="credential-label">Account ID</span>
+                            <span class="credential-value">Looks like: abc123xyz</span>
+                        </div>
+                        <div class="credential-item">
+                            <span class="credential-label">Client ID</span>
+                            <span class="credential-value">Looks like: AbCdEfGhIjKlMnOp</span>
+                        </div>
+                        <div class="credential-item">
+                            <span class="credential-label">Client Secret</span>
+                            <span class="credential-value">Looks like: aBcDeFgHiJkLmNoPqRsTuVwXyZ123456</span>
+                        </div>
+                    </div>
+
+                    <div class="warning-box">
+                        <strong>🔒 Security Warning:</strong>
+                        Save these in a secure location immediately. Never share them publicly or commit to Git!
+                    </div>
+
+                    <div class="checklist">
+                        <div class="checklist-item">
+                            <input type="checkbox" id="check4" onchange="updateProgress()">
+                            <label for="check4">Copied all three credentials securely</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 5 -->
+            <div class="step">
+                <span class="step-number">5</span>
+                <h2 class="step-title">Add Required Scopes</h2>
+                <div class="step-content">
+                    <p>Scopes are permissions your app needs. Add these four essential scopes:</p>
+
+                    <ol>
+                        <li>Click on <strong>"Scopes"</strong> tab (left sidebar)</li>
+                        <li>Click <strong>"+ Add Scopes"</strong> button</li>
+                        <li>Search and add each scope below</li>
+                        <li>Click <strong>"Done"</strong> and then <strong>"Continue"</strong></li>
+                    </ol>
+
+                    <div class="scope-list">
+                        <div class="scope-item">
+                            <span class="scope-check">✓</span>
+                            <div>
+                                <div class="scope-name">meeting:write:admin</div>
+                                <div class="scope-desc">Create meetings</div>
+                            </div>
+                        </div>
+                        <div class="scope-item">
+                            <span class="scope-check">✓</span>
+                            <div>
+                                <div class="scope-name">meeting:read:admin</div>
+                                <div class="scope-desc">Read meeting details</div>
+                            </div>
+                        </div>
+                        <div class="scope-item">
+                            <span class="scope-check">✓</span>
+                            <div>
+                                <div class="scope-name">meeting:delete:admin</div>
+                                <div class="scope-desc">Delete meetings</div>
+                            </div>
+                        </div>
+                        <div class="scope-item">
+                            <span class="scope-check">✓</span>
+                            <div>
+                                <div class="scope-name">user:read:admin</div>
+                                <div class="scope-desc">Read user information</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="checklist">
+                        <div class="checklist-item">
+                            <input type="checkbox" id="check5" onchange="updateProgress()">
+                            <label for="check5">Added all 4 required scopes</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 6 -->
+            <div class="step">
+                <span class="step-number">6</span>
+                <h2 class="step-title">Activate Your App</h2>
+                <div class="step-content">
+                    <p>Make your app live and ready to use.</p>
+
+                    <ol>
+                        <li>Click <strong>"Activation"</strong> tab (left sidebar)</li>
+                        <li>Review your app details</li>
+                        <li>Click <strong>"Activate your app"</strong> button</li>
+                        <li>Confirm activation</li>
+                    </ol>
+
+                    <div class="success-box">
+                        <strong>✅ Success!</strong>
+                        Your app status should now show "Activated" with a green indicator.
+                    </div>
+
+                    <div class="checklist">
+                        <div class="checklist-item">
+                            <input type="checkbox" id="check6" onchange="updateProgress()">
+                            <label for="check6">App activated successfully</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 7 -->
+            <div class="step">
+                <span class="step-number">7</span>
+                <h2 class="step-title">Configure .env File</h2>
+                <div class="step-content">
+                    <p>Add your credentials to your project's .env file:</p>
+
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyToClipboard('envCode')">📋 Copy</button>
+                        <pre id="envCode"># Zoom Video Configuration
+ZOOM_ACCOUNT_ID=your_account_id_here
+ZOOM_CLIENT_ID=your_client_id_here
+ZOOM_CLIENT_SECRET=your_client_secret_here
+ZOOM_USER_ID=me</pre>
+                    </div>
+
+                    <div class="info-box">
+                        <strong>💡 About ZOOM_USER_ID:</strong>
+                        Use "me" as the value - Zoom will automatically use your account. No need to find specific user ID.
+                    </div>
+
+                    <div class="warning-box">
+                        <strong>⚠️ Remember:</strong>
+                        Replace "your_account_id_here" etc. with your actual credentials from Step 4.
+                    </div>
+
+                    <div class="checklist">
+                        <div class="checklist-item">
+                            <input type="checkbox" id="check7" onchange="updateProgress()">
+                            <label for="check7">Updated .env file with credentials</label>
+                        </div>
+                        <div class="checklist-item">
+                            <input type="checkbox" id="check8" onchange="updateProgress()">
+                            <label for="check8">Restarted backend server</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 8 -->
+            <div class="step">
+                <span class="step-number">8</span>
+                <h2 class="step-title">Test Your Setup</h2>
+                <div class="step-content">
+                    <p>Verify everything is working correctly using the test page.</p>
+
+                    <div class="link-box">
+                        <span>Open: zoom-test.html in your browser</span>
+                        <button onclick="alert('Open the zoom-test.html file in your browser')">📄 Test Page</button>
+                    </div>
+
+                    <ol>
+                        <li>Open <code>zoom-test.html</code> in your browser</li>
+                        <li>Enter API Base URL: <code>http://localhost:5000/api</code></li>
+                        <li>Enter your JWT token (from login)</li>
+                        <li>Click <strong>"Check Zoom Service Status"</strong></li>
+                        <li>Should show "configured: true, mode: production"</li>
+                    </ol>
+
+                    <div class="success-box">
+                        <strong>✅ Expected Result:</strong>
+                        <pre style="margin-top: 10px; background: rgba(0,0,0,0.1); padding: 10px; border-radius: 5px;">
+{
+  "success": true,
+  "data": {
+    "configured": true,
+    "mode": "production",
+    "provider": "Zoom"
+  }
+}</pre>
+                    </div>
+
+                    <div class="checklist">
+                        <div class="checklist-item">
+                            <input type="checkbox" id="check9" onchange="updateProgress()">
+                            <label for="check9">Tested service status - shows configured</label>
+                        </div>
+                        <div class="checklist-item">
+                            <input type="checkbox" id="check10" onchange="updateProgress()">
+                            <label for="check10">Created test meeting successfully</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation -->
+            <div class="nav-buttons">
+                <button class="nav-btn" onclick="window.open('ZOOM-API-SETUP-GUIDE.md', '_blank')">
+                    📖 Read Full Documentation
+                </button>
+                <button class="nav-btn" onclick="window.open('zoom-test.html', '_blank')">
+                    🧪 Open Test Page
+                </button>
+            </div>
+
+            <!-- Quick Links -->
+            <div class="step">
+                <h2 style="margin-bottom: 20px;">🔗 Quick Reference Links</h2>
+                <div class="link-box">
+                    <a href="https://marketplace.zoom.us/" target="_blank">Zoom Marketplace</a>
+                    <button onclick="window.open('https://marketplace.zoom.us/', '_blank')">Open</button>
+                </div>
+                <div class="link-box">
+                    <a href="https://marketplace.zoom.us/user/build" target="_blank">Your Apps</a>
+                    <button onclick="window.open('https://marketplace.zoom.us/user/build', '_blank')">Open</button>
+                </div>
+                <div class="link-box">
+                    <a href="https://developers.zoom.us/docs/api/" target="_blank">API Documentation</a>
+                    <button onclick="window.open('https://developers.zoom.us/docs/api/', '_blank')">Open</button>
+                </div>
+                <div class="link-box">
+                    <a href="https://devforum.zoom.us/" target="_blank">Developer Forum</a>
+                    <button onclick="window.open('https://devforum.zoom.us/', '_blank')">Open</button>
+                </div>
+            </div>
+
+            <!-- Common Issues -->
+            <div class="step">
+                <h2 style="margin-bottom: 20px;">🚨 Common Issues & Solutions</h2>
+                
+                <div class="warning-box">
+                    <strong>Issue: "Invalid Client" Error</strong>
+                    <ul style="margin-top: 10px;">
+                        <li>Double-check Client ID and Client Secret</li>
+                        <li>Ensure no extra spaces when copying</li>
+                        <li>Verify app is "Activated"</li>
+                    </ul>
+                </div>
+
+                <div class="warning-box">
+                    <strong>Issue: "Insufficient Privileges"</strong>
+                    <ul style="margin-top: 10px;">
+                        <li>Go back to Scopes tab</li>
+                        <li>Ensure all 4 scopes are added</li>
+                        <li>Re-activate the app</li>
+                        <li>Wait 5 minutes for changes to propagate</li>
+                    </ul>
+                </div>
+
+                <div class="warning-box">
+                    <strong>Issue: App Shows "Deactivated"</strong>
+                    <ul style="margin-top: 10px;">
+                        <li>Go to Activation tab</li>
+                        <li>Click "Activate your app"</li>
+                        <li>Accept any terms/conditions</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <h3>🎉 Congratulations!</h3>
+            <p style="margin: 15px 0;">You've successfully set up Zoom API integration</p>
+            <p>Need help? Contact: <a href="mailto:developer-support@zoom.us">developer-support@zoom.us</a></p>
+            <p style="margin-top: 20px; opacity: 0.7;">Last Updated: 2024 | Zoom API v2 | Server-to-Server OAuth</p>
+        </div>
+    </div>
+
+    <script>
+        function updateProgress() {
+            const checkboxes = document.querySelectorAll('input[type="checkbox"]');
+            const checked = document.querySelectorAll('input[type="checkbox"]:checked');
+            const progress = (checked.length / checkboxes.length) * 100;
+            
+            const progressBar = document.getElementById('progress');
+            progressBar.style.width = progress + '%';
+            progressBar.textContent = Math.round(progress) + '% Complete';
+
+            // Save progress
+            const checkboxStates = {};
+            checkboxes.forEach(cb => {
+                checkboxStates[cb.id] = cb.checked;
+            });
+            localStorage.setItem('zoomSetupProgress', JSON.stringify(checkboxStates));
+
+            // Celebrate if complete
+            if (progress === 100) {
+                setTimeout(() => {
+                    alert('🎉 Congratulations! Setup Complete!\n\nYou can now start using Zoom API in your application.');
+                }, 500);
+            }
+        }
+
+        function copyToClipboard(elementId) {
+            const text = document.getElementById(elementId).textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                alert('✅ Copied to clipboard!');
+            }).catch(() => {
+                alert('❌ Failed to copy. Please copy manually.');
+            });
+        }
+
+        // Load saved progress
+        window.addEventListener('DOMContentLoaded', () => {
+            const saved = localStorage.getItem('zoomSetupProgress');
+            if (saved) {
+                const checkboxStates = JSON.parse(saved);
+                Object.keys(checkboxStates).forEach(id => {
+                    const checkbox = document.getElementById(id);
+                    if (checkbox) {
+                        checkbox.checked = checkboxStates[id];
+                    }
+                });
+                updateProgress();
+            }
+        });
+
+        console.log('🎥 Zoom Setup Guide Loaded');
+        console.log('💡 Your progress is automatically saved');
+    </script>
+</body>
+</html>

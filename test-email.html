@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OurDeals Email Service Tester</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            color: #667eea;
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            font-weight: 600;
+        }
+        
+        .status-indicator.checking {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .status-indicator.online {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-indicator.offline {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 10px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+        
+        .btn-secondary:hover {
+            background: #667eea;
+            color: white;
+        }
+        
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+        
+        .result.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .result.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .result h3 {
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        
+        .result pre {
+            background: rgba(0, 0, 0, 0.05);
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+        
+        .email-types {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .email-type-card {
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .email-type-card:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+        
+        .email-type-card.selected {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+        }
+        
+        .email-type-card .icon {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        
+        .email-type-card .name {
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .server-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 13px;
+        }
+        
+        .server-info strong {
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📧 Email Service Tester</h1>
+            <p>OurDeals Healthcare Backend</p>
+        </div>
+        
+        <div id="statusIndicator" class="status-indicator checking">
+            <span class="status-dot" style="background: #ffc107;"></span>
+            <span>Checking server status...</span>
+        </div>
+        
+        <div class="server-info" id="serverInfo">
+            <div><strong>API URL:</strong> <span id="apiUrl">http://localhost:5001</span></div>
+            <div><strong>AWS SES Region:</strong> <span id="awsRegion">-</span></div>
+            <div><strong>Email From:</strong> <span id="emailFrom">-</span></div>
+        </div>
+        
+        <form id="emailForm">
+            <div class="form-group">
+                <label>Select Email Type:</label>
+                <div class="email-types">
+                    <div class="email-type-card" data-type="welcome">
+                        <div class="icon">🎉</div>
+                        <div class="name">Welcome</div>
+                    </div>
+                    <div class="email-type-card" data-type="otp">
+                        <div class="icon">🔐</div>
+                        <div class="name">OTP</div>
+                    </div>
+                    <div class="email-type-card" data-type="reset">
+                        <div class="icon">🔑</div>
+                        <div class="name">Reset</div>
+                    </div>
+                    <div class="email-type-card" data-type="booking">
+                        <div class="icon">✅</div>
+                        <div class="name">Booking</div>
+                    </div>
+                    <div class="email-type-card" data-type="payment">
+                        <div class="icon">💳</div>
+                        <div class="name">Payment</div>
+                    </div>
+                    <div class="email-type-card selected" data-type="custom">
+                        <div class="icon">📝</div>
+                        <div class="name">Custom</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="recipientEmail">Recipient Email Address:</label>
+                <input type="email" id="recipientEmail" required placeholder="test@example.com">
+            </div>
+            
+            <div class="form-group">
+                <label for="recipientName">Recipient Name:</label>
+                <input type="text" id="recipientName" required placeholder="Test User">
+            </div>
+            
+            <div class="form-group" id="subjectGroup">
+                <label for="emailSubject">Email Subject:</label>
+                <input type="text" id="emailSubject" placeholder="Test Email from OurDeals">
+            </div>
+            
+            <button type="submit" class="btn btn-primary" id="sendBtn">
+                📨 Send Test Email
+            </button>
+            
+            <button type="button" class="btn btn-secondary" onclick="checkServerHealth()">
+                🔄 Check Server Status
+            </button>
+        </form>
+        
+        <div id="result" class="result"></div>
+    </div>
+    
+    <script>
+        const API_URL = 'http://localhost:5001';
+        let selectedEmailType = 'custom';
+        
+        // Email type selection
+        document.querySelectorAll('.email-type-card').forEach(card => {
+            card.addEventListener('click', function() {
+                document.querySelectorAll('.email-type-card').forEach(c => c.classList.remove('selected'));
+                this.classList.add('selected');
+                selectedEmailType = this.dataset.type;
+                
+                // Show/hide subject field for custom emails
+                const subjectGroup = document.getElementById('subjectGroup');
+                subjectGroup.style.display = selectedEmailType === 'custom' ? 'block' : 'none';
+            });
+        });
+        
+        // Check server health on page load
+        window.addEventListener('load', checkServerHealth);
+        
+        async function checkServerHealth() {
+            const statusIndicator = document.getElementById('statusIndicator');
+            statusIndicator.className = 'status-indicator checking';
+            statusIndicator.innerHTML = '<span class="status-dot" style="background: #ffc107;"></span><span>Checking server status...</span>';
+            
+            try {
+                const response = await fetch(`${API_URL}/api/health`);
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusIndicator.className = 'status-indicator online';
+                    statusIndicator.innerHTML = '<span class="status-dot" style="background: #28a745;"></span><span>✅ Server Online - Email Service Ready</span>';
+                    
+                    // Update server info
+                    document.getElementById('apiUrl').textContent = API_URL;
+                    document.getElementById('awsRegion').textContent = data.aws?.region || 'ap-south-1';
+                    document.getElementById('emailFrom').textContent = data.aws?.sesFromEmail || 'ourdealsofficial@gmail.com';
+                } else {
+                    throw new Error('Server not responding properly');
+                }
+            } catch (error) {
+                statusIndicator.className = 'status-indicator offline';
+                statusIndicator.innerHTML = '<span class="status-dot" style="background: #dc3545;"></span><span>❌ Server Offline - Check if backend is running</span>';
+                
+                showResult('error', 'Server Connection Failed', `Cannot connect to ${API_URL}. Please ensure the backend server is running on port 5001.`);
+            }
+        }
+        
+        // Handle form submission
+        document.getElementById('emailForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.disabled = true;
+            sendBtn.textContent = '📤 Sending...';
+            
+            const recipientEmail = document.getElementById('recipientEmail').value;
+            const recipientName = document.getElementById('recipientName').value;
+            const emailSubject = document.getElementById('emailSubject').value;
+            
+            try {
+                let endpoint = '/api/test/email';
+                let payload = {
+                    type: selectedEmailType,
+                    to: recipientEmail,
+                    name: recipientName
+                };
+                
+                // Add type-specific data
+                if (selectedEmailType === 'custom') {
+                    payload.subject = emailSubject || 'Test Email from OurDeals Healthcare';
+                } else if (selectedEmailType === 'otp') {
+                    payload.otp = Math.floor(100000 + Math.random() * 900000).toString();
+                } else if (selectedEmailType === 'booking') {
+                    payload.bookingDetails = {
+                        bookingId: 'TEST-' + Date.now(),
+                        serviceType: 'Doctor Consultation',
+                        scheduledTime: new Date().toISOString(),
+                        amount: 500
+                    };
+                } else if (selectedEmailType === 'payment') {
+                    payload.paymentDetails = {
+                        bookingId: 'TEST-' + Date.now(),
+                        amount: 500,
+                        method: 'Razorpay'
+                    };
+                } else if (selectedEmailType === 'reset') {
+                    payload.resetToken = 'test-token-' + Date.now();
+                }
+                
+                const response = await fetch(`${API_URL}${endpoint}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    showResult('success', '✅ Email Sent Successfully!', 
+                        `Email Type: ${selectedEmailType}\n` +
+                        `Recipient: ${recipientEmail}\n` +
+                        `Message ID: ${data.messageId || 'N/A'}\n\n` +
+                        `Check your email inbox (and spam folder) for the test email.`
+                    );
+                } else {
+                    throw new Error(data.error || 'Failed to send email');
+                }
+            } catch (error) {
+                showResult('error', '❌ Email Send Failed', error.message);
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.textContent = '📨 Send Test Email';
+            }
+        });
+        
+        function showResult(type, title, message) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = `result ${type}`;
+            resultDiv.innerHTML = `
+                <h3>${title}</h3>
+                <pre>${message}</pre>
+            `;
+            resultDiv.style.display = 'block';
+            
+            // Auto-hide after 10 seconds for success messages
+            if (type === 'success') {
+                setTimeout(() => {
+                    resultDiv.style.display = 'none';
+                }, 10000);
+            }
+        }
+    </script>
+</body>
+</html>
